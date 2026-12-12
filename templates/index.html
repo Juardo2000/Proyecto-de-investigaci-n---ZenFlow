@@ -18,11 +18,11 @@
     <!-- El script leerá estas variables inyectadas por Flask para construir el header dinámico -->
     <script>
         const rutas = {
-            index: "{{ url_for('index') }}",
+            index: "{{ url_for('main.index') }}",
             paquete: "#",     /* Se actualizará al crear la ruta de paquetes */
             reservas: "#",    /* Se actualizará al crear la ruta de reservas */
             contacto: "#",    /* Se actualizará al crear la ruta de contacto */
-            login: "{{ url_for('login') }}",
+            login: "{{ url_for('auth.login') }}",
             yogui: "#",       /* Panel de usuario comensal/yogui */
             instructor: "#",  /* Panel de instructor */
             admin: "#"        /* Panel de administración */
@@ -52,7 +52,7 @@
             </div>
         </section>
 
-        <!-- Sección de Próximas Clases (Estructura lista para consumir datos de la BD de Aiven más adelante) -->
+        <!-- Sección de Próximas Clases (Estructura lista para consumir datos de la BD más adelante) -->
         <section class="proximas-clases-section">
             <div class="container">
                 <h2 class="section-title">
@@ -71,7 +71,7 @@
     <!-- Footer dinámico -->
     <footer class="footer"></footer>
 
-    <!-- Script para generar el header y footer dinámicos (asegúrate de renombrarlo o usar tu archivo de layout) -->
+    <!-- Script para generar el header y footer dinámicos -->
     <script src="{{ url_for('static', filename='js/header-footer-dinamico.js') }}"></script>
 </body>
 </html>

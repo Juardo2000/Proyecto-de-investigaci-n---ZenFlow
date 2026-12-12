@@ -34,7 +34,7 @@
             <!-- CARA FRONTAL: INICIAR SESIÓN -->
             <div class="formulario-side formulario-front">
                 <h1>Iniciar Sesión</h1>
-                <form action="{{ url_for('login') }}" method="POST">
+                <form action="{{ url_for('auth.login') }}" method="POST">
                     <input type="hidden" name="action_type" value="login">
                     
                     <div class="username">
@@ -58,7 +58,7 @@
             <!-- CARA TRASERA: REGISTRO -->
             <div class="formulario-side formulario-back">
                 <h1>Crear Cuenta</h1>
-                <form action="{{ url_for('login') }}" method="POST" id="registerForm">
+                <form action="{{ url_for('auth.login') }}" method="POST" id="registerForm">
                     <input type="hidden" name="action_type" value="register">
                     
                     <div class="username">
@@ -115,8 +115,8 @@
     <!-- Scripts -->
     <script>
         const rutas = {
-            index: "{{ url_for('index') }}",
-            login: "{{ url_for('login') }}"
+            index: "{{ url_for('main.index') }}",
+            login: "{{ url_for('auth.login') }}"
         };
 
         // Lógica para girar la tarjeta con los botones
