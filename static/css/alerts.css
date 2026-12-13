@@ -1,75 +1,137 @@
 /* static/css/alerts.css */
+
+/* Contenedor flotante arriba y centrado (justo debajo del header) */
+.flash-container {
+    position: fixed;
+    top: 85px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 90%;
+    max-width: 440px;
+    pointer-events: none;
+}
 .alert {
-    padding: 16px 20px;
-    margin: 20px auto;
-    border-radius: var(--border-radius);
-    text-align: center;
-    max-width: 600px;
-    animation: slideIn 0.5s ease, fadeOut 0.5s ease 4.5s forwards;
-    box-shadow: var(--shadow);
-    font-weight: 500;
-}
-
-.alert-success {
-    background: linear-gradient(135deg, var(--success-color), #7aa87a);
-    color: white;
-    border-left: 4px solid #5f8b5f;
-}
-
-.alert-error {
-    background: linear-gradient(135deg, var(--danger-color), #d67a7a);
-    color: white;
-    border-left: 4px solid #b45c5c;
-}
-
-.alert-warning {
-    background: linear-gradient(135deg, var(--warning-color), #ffd147);
-    color: var(--text-color);
-    border-left: 4px solid #e6b82e;
-}
-
-.alert-info {
-    background: linear-gradient(135deg, var(--primary-light), #9fc7c0);
-    color: var(--text-color);
-    border-left: 4px solid var(--primary-dark);
-}
-
-@keyframes slideIn {
-    from {
-        transform: translateX(-100%);
-        opacity: 0;
-    }
-    to {
-        transform: translateX(0);
-        opacity: 1;
-    }
-}
-
-@keyframes fadeOut {
-    to {
-        opacity: 0;
-        transform: translateY(-20px);
-    }
-}
-
-/* Para mensajes flash específicos del login/registro */
-.alert-flash {
     position: relative;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 18px 22px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #3d4d4d;
     overflow: hidden;
+    animation: alertPopIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.alert-flash::after {
+.alert-mensaje {
+    flex: 1;
+    text-align: left;
+}
+
+/* Barra de progreso inferior (4.5 segundos) */
+.alert::after {
     content: '';
     position: absolute;
     bottom: 0;
     left: 0;
     width: 100%;
-    height: 3px;
-    background: rgba(255,255,255,0.3);
-    animation: progress 5s linear forwards;
+    height: 4px;
+    animation: alertProgress 4.5s linear forwards;
 }
 
-@keyframes progress {
+/* Botón X para cerrar antes si el usuario quiere */
+.alert-close {
+    background: none;
+    border: none;
+    font-size: 1.25rem;
+    line-height: 1;
+    color: #8c9c9c;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+    transition: color 0.2s ease, background 0.2s ease;
+}
+
+.alert-close:hover {
+    color: #2c3a3a;
+    background: rgba(0, 0, 0, 0.06);
+}
+
+/* Variantes de color (soporta danger y error) */
+.alert-success {
+    border-left: 5px solid #4A6B5D;
+    background: linear-gradient(135deg, #ffffff, #f0f7f4);
+}
+.alert-success::after {
+    background: #4A6B5D;
+}
+
+.alert-danger,
+.alert-error {
+    border-left: 5px solid #c95d5d;
+    background: linear-gradient(135deg, #ffffff, #fdf2f2);
+}
+.alert-danger::after,
+.alert-error::after {
+    background: #c95d5d;
+}
+
+.alert-warning {
+    border-left: 5px solid #d9a438;
+    background: linear-gradient(135deg, #ffffff, #fffaf0);
+}
+.alert-warning::after {
+    background: #d9a438;
+}
+
+.alert-info {
+    border-left: 5px solid #8aa9a4;
+    background: linear-gradient(135deg, #ffffff, #f2f8f7);
+}
+.alert-info::after {
+    background: #8aa9a4;
+}
+
+/* Animación de entrada y salida */
+.alert.alert-hiding {
+    animation: alertPopOut 0.4s ease forwards;
+}
+
+@keyframes alertPopIn {
+    from {
+        opacity: 0;
+        transform: scale(0.92) translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+@keyframes alertPopOut {
+    from {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+    to {
+        opacity: 0;
+        transform: scale(0.94) translateY(-12px);
+    }
+}
+
+@keyframes alertProgress {
     from {
         width: 100%;
     }

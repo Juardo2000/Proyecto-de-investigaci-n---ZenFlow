@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
     <!-- Estilos exclusivos para el Header y Footer -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/header-footer.css') }}">
+       <link rel="stylesheet" href="{{ url_for('static', filename='css/alerts.css') }}">
     <!-- Estilos específicos para la página de inicio -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
     <!-- FontAwesome para los iconos -->
@@ -33,7 +34,8 @@
             loginY: "{{ session.get('is_yogui', 'false') }}",
             loginS: "{{ session.get('is_admin', 'false') }}",
             loginI: "{{ session.get('is_instructor', 'false') }}",
-            Nombre: "{{ session.get('nombre', '') }}"
+            Nombre: "{{ session.get('nombre', '') }}",
+            loginShala: "{{ session.get('is_shala', 'false') }}"
         };
     </script>
 

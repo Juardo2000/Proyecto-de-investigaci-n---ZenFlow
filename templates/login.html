@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/header-footer.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/alerts.css') }}">
     <title>ZenFlow Yoga - Acceso</title>
 </head>
 <body class="pagina-login">
@@ -16,14 +17,17 @@
     <!-- Header dinámico -->
     <header></header>
     
-    <!-- Mensajes Flash -->
+    <!-- Mensajes Flash flotantes centrados -->
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-            {% for category, message in messages %}
-                <div class="alert alert-{{ category }}">
-                    {{ message }}
-                </div>
-            {% endfor %}
+            <div class="flash-container" id="flashContainer">
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}" role="alert">
+                        <span class="alert-mensaje">{{ message }}</span>
+                        <button type="button" class="alert-close" aria-label="Cerrar">&times;</button>
+                    </div>
+                {% endfor %}
+            </div>
         {% endif %}
     {% endwith %}
     
@@ -97,6 +101,48 @@
                         <input type="password" required name="confirm_password" id="reg_confirm_password">
                         <label for="reg_confirm_password">Repetir Contraseña</label>
                     </div>
+
+                    <!-- Selector para registrar Shala -->
+                    <div style="margin: 15px 0; text-align: left;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem;">
+                            <input type="checkbox" name="es_shala" id="es_shala" value="true" style="width: auto; margin: 0;">
+                            <span>¿Deseas registrar una Shala / Centro de Yoga?</span>
+                        </label>
+                    </div>
+
+                    <!-- Campos adicionales exclusivos para Shala -->
+                    <div id="camposShala" style="display: none;">
+                        <div class="username">
+                            <input type="text" name="rif" id="reg_rif" class="shala-required">
+                            <label for="reg_rif">RIF de la Shala</label>
+                            <small style="display: block; font-size: 0.75rem; color: var(--text-light); margin-top: 5px;">Ej: J-12345678-9</small>
+                        </div>
+
+                        <div class="username">
+                            <input type="text" name="nombre_shala" id="reg_nombre_shala" class="shala-required">
+                            <label for="reg_nombre_shala">Nombre de la Shala</label>
+                        </div>
+
+                        <div class="username">
+                            <input type="text" name="direccion" id="reg_direccion" class="shala-required">
+                            <label for="reg_direccion">Dirección</label>
+                        </div>
+
+                        <div class="username">
+                            <input type="tel" name="telefono_contacto" id="reg_tel_shala" class="shala-required">
+                            <label for="reg_tel_shala">Teléfono de Contacto (Shala)</label>
+                        </div>
+
+                        <div class="username">
+                            <input type="email" name="correo_contacto" id="reg_correo_shala" class="shala-required">
+                            <label for="reg_correo_shala">Correo de Contacto (Shala)</label>
+                        </div>
+
+                        <div class="username">
+                            <input type="text" name="descripcion" id="reg_descripcion">
+                            <label for="reg_descripcion">Descripción breve (Opcional)</label>
+                        </div>
+                    </div>
                     
                     <input type="submit" value="Registrarse (Verificar Correo)" id="btnSubmitRegister">
                     
@@ -128,6 +174,45 @@
         document.getElementById('toLogin').addEventListener('click', (e) => {
             e.preventDefault();
             cardFlipper.classList.remove('flipped');
+        });
+
+        // Lógica para mostrar/ocultar campos de Shala y exigirlos solo si aplica
+        const checkShala = document.getElementById('es_shala');
+        const camposShala = document.getElementById('camposShala');
+        const inputsShala = document.querySelectorAll('.shala-required');
+
+        checkShala.addEventListener('change', () => {
+            const activo = checkShala.checked;
+            camposShala.style.display = activo ? 'block' : 'none';
+            inputsShala.forEach((input) => {
+                input.required = activo;
+                if (!activo) input.value = '';
+            });
+        });
+
+        // Lógica para autocierre de notificaciones Flash (4.5 segundos)
+        document.querySelectorAll('.flash-container .alert').forEach((alerta) => {
+            const cerrarAlerta = () => {
+                if (alerta.classList.contains('alert-hiding')) return;
+                alerta.classList.add('alert-hiding');
+                alerta.addEventListener('animationend', () => {
+                    alerta.remove();
+                    const contenedor = document.getElementById('flashContainer');
+                    if (contenedor && contenedor.children.length === 0) {
+                        contenedor.remove();
+                    }
+                }, { once: true });
+            };
+
+            const temporizador = setTimeout(cerrarAlerta, 4500);
+
+            const btnCerrar = alerta.querySelector('.alert-close');
+            if (btnCerrar) {
+                btnCerrar.addEventListener('click', () => {
+                    clearTimeout(temporizador);
+                    cerrarAlerta();
+                });
+            }
         });
     </script>
     <script src="{{ url_for('static', filename='js/header-footer-dinamico.js') }}"></script>

@@ -1,3 +1,7 @@
+// Variables globales provistas por el HTML (inyectadas vía Jinja)
+const safeRutas = typeof rutas !== 'undefined' ? rutas : {};
+const safeSesion = typeof rutas_sesion !== 'undefined' ? rutas_sesion : {};
+
 // Mostrar notificación de sesión iniciada
 function mostrarNotificacionSesionIniciada(nombreUsuario) {
     const notificacion = document.createElement('div');
@@ -16,9 +20,9 @@ function mostrarNotificacionSesionIniciada(nombreUsuario) {
             </button>
         </div>
     `;
-    
+
     document.body.appendChild(notificacion);
-    
+
     setTimeout(() => {
         if (notificacion.parentNode) {
             notificacion.classList.add('notificacion-salida');
@@ -49,9 +53,9 @@ function mostrarNotificacionSesionCerrada() {
             </button>
         </div>
     `;
-    
+
     document.body.appendChild(notificacion);
-    
+
     setTimeout(() => {
         if (notificacion.parentNode) {
             notificacion.classList.add('notificacion-salida');
@@ -85,6 +89,7 @@ function cerrarSesion() {
     })
     .then(res => {
         if (res.ok) {
+            sessionStorage.removeItem('bienvenida_mostrada');
             mostrarNotificacionSesionCerrada();
             setTimeout(() => {
                 window.location.href = '/';
@@ -96,26 +101,21 @@ function cerrarSesion() {
     .catch(error => console.error('Error:', error));
 }
 
-// Verificar sesión al cargar la página
+// Verificar sesión al cargar la página para mostrar bienvenida una sola vez
 document.addEventListener('DOMContentLoaded', function() {
-    const sesionIniciada = sessionStorage.getItem('sesion_iniciada');
-    const nombreUsuario = sessionStorage.getItem('nombre_usuario');
-    
-    if (sesionIniciada === 'true' && nombreUsuario) {
-        mostrarNotificacionSesionIniciada(nombreUsuario);
-        sessionStorage.removeItem('sesion_iniciada');
-        sessionStorage.removeItem('nombre_usuario');
+    const bienvenidaMostrada = sessionStorage.getItem('bienvenida_mostrada');
+
+    if (safeSesion.login === 'true' && safeSesion.Nombre && bienvenidaMostrada !== 'true') {
+        mostrarNotificacionSesionIniciada(safeSesion.Nombre);
+        sessionStorage.setItem('bienvenida_mostrada', 'true');
     }
 });
 
-// Variables globales provistas por el HTML (inyectadas vía Jinja)
-// Aseguramos que 'rutas' y 'rutas_sesion' existan de forma segura
-const safeRutas = typeof rutas !== 'undefined' ? rutas : {};
-const safeSesion = typeof rutas_sesion !== 'undefined' ? rutas_sesion : {};
-
+// Construcción del menú según el rol activo
 let log = safeRutas.login || '#';
 let comensal = safeSesion.loginY || 'false';
 let inst = safeSesion.loginI || 'false';
+let shala = safeSesion.loginShala || 'false';
 let Admin = safeSesion.loginS || 'false';
 
 let texto = `<li><a href="${log}" class="boton-log">Iniciar Sesión</a></li>`;
@@ -144,6 +144,18 @@ if (inst === "true") {
     `;
 }
 
+if (shala === "true") {
+    texto = `
+        <li class="admin-menu-container">
+            <a href="#" class="boton-log admin-btn">Mi Shala</a>
+            <div class="admin-dropdown-menu">
+                <a href="${safeRutas.shala || '#'}">Panel de Shala</a>
+                <a href="#" onclick="cerrarSesion()">Cerrar Sesión</a>
+            </div>
+        </li>
+    `;
+}
+
 if (Admin === "true") {
     texto = `
         <li class="admin-menu-container">
@@ -155,7 +167,7 @@ if (Admin === "true") {
         </li>
     `;
 }
- 
+
 // Renderizar Header
 const header = document.querySelector('header');
 if (header) {
@@ -226,10 +238,10 @@ if (footer) {
 // Funcionalidad del menú desplegable de cuenta
 document.addEventListener('DOMContentLoaded', function() {
     const adminBtns = document.querySelectorAll('.admin-btn');
-    
+
     adminBtns.forEach(adminBtn => {
         const adminMenu = adminBtn.closest('.admin-menu-container').querySelector('.admin-dropdown-menu');
-        
+
         if (adminBtn && adminMenu) {
             adminBtn.addEventListener('click', function(e) {
                 e.preventDefault();
@@ -242,7 +254,7 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
     });
-    
+
     document.addEventListener('click', function(e) {
         if (!e.target.closest('.admin-menu-container')) {
             document.querySelectorAll('.admin-dropdown-menu.show').forEach(menu => {

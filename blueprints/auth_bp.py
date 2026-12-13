@@ -1,8 +1,15 @@
-from flask import Blueprint, render_template, session, redirect, url_for, request, flash
+import mysql.connector
+from flask import Blueprint, render_template, session, redirect, url_for, request, flash, current_app
+from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
 from werkzeug.security import generate_password_hash, check_password_hash
 from utils.db import get_db_connection
+from agents.notificador import notificar_verificacion_registro
 
 auth_bp = Blueprint("auth", __name__)
+
+
+def _get_serializer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(current_app.secret_key)
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
@@ -19,13 +26,14 @@ def login():
 
         cursor = conexion.cursor(dictionary=True)
         try:
-            # CASO 1: REGISTRO DE NUEVO USUARIO
+            # CASO 1: REGISTRO DE NUEVO USUARIO (YOGUI O SHALA)
             if action_type == "register":
                 nombre = (request.form.get("nombre") or "").strip()
                 apellido = (request.form.get("apellido") or "").strip()
                 cedula = (request.form.get("cedula") or "").strip().upper()
                 telefono = (request.form.get("telefono") or "").strip()
                 confirm_password = request.form.get("confirm_password") or ""
+                es_shala = request.form.get("es_shala") == "true"
 
                 if password != confirm_password:
                     flash("Las contraseñas no coinciden.", "danger")
@@ -39,17 +47,79 @@ def login():
                     flash("El correo o la cédula ya se encuentran registrados.", "danger")
                     return redirect(url_for("auth.login"))
 
+                nombre_shala = None
+                if es_shala:
+                    rif = (request.form.get("rif") or "").strip().upper()
+                    nombre_shala = (request.form.get("nombre_shala") or "").strip()
+                    direccion = (request.form.get("direccion") or "").strip()
+                    telefono_contacto = (request.form.get("telefono_contacto") or "").strip()
+                    correo_contacto = (request.form.get("correo_contacto") or "").strip().lower()
+                    descripcion = (request.form.get("descripcion") or "").strip() or None
+
+                    if not all([rif, nombre_shala, direccion, telefono_contacto, correo_contacto]):
+                        flash("Completa todos los campos obligatorios de la Shala.", "danger")
+                        return redirect(url_for("auth.login"))
+
+                    cursor.execute(
+                        "SELECT rif, correo_contacto FROM shalas WHERE rif = %s OR correo_contacto = %s",
+                        (rif, correo_contacto),
+                    )
+                    if cursor.fetchone():
+                        flash("El RIF o el correo de contacto de la Shala ya están registrados.", "danger")
+                        return redirect(url_for("auth.login"))
+
                 password_hash = generate_password_hash(password)
+                rol_asignado = "shala" if es_shala else "yogui"
+
                 cursor.execute(
                     """
                     INSERT INTO usuarios (nombre, apellido, cedula, telefono, correo, password, rol)
                     VALUES (%s, %s, %s, %s, %s, %s, %s)
                     """,
-                    (nombre, apellido, cedula, telefono, correo, password_hash, "yogui"),
+                    (nombre, apellido, cedula, telefono, correo, password_hash, rol_asignado),
                 )
+
+                if es_shala:
+                    cursor.execute(
+                        """
+                        INSERT INTO shalas (
+                            rif, cedula_encargado, nombre_shala, direccion,
+                            telefono_contacto, correo_contacto, descripcion
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (
+                            rif,
+                            cedula,
+                            nombre_shala,
+                            direccion,
+                            telefono_contacto,
+                            correo_contacto,
+                            descripcion,
+                        ),
+                    )
+
                 conexion.commit()
 
-                flash("¡Registro exitoso! Se ha simulado el envío del correo de verificación.", "success")
+                # Generar token y disparar el Agente Notificador
+                token = _get_serializer().dumps(correo, salt="verificacion-correo")
+                enlace = url_for("auth.verificar_correo", token=token, _external=True)
+
+                enviado = notificar_verificacion_registro(
+                    destinatario=correo,
+                    nombre=nombre,
+                    rol=rol_asignado,
+                    enlace_verificacion=enlace,
+                    nombre_shala=nombre_shala,
+                )
+
+                if enviado:
+                    flash("¡Registro exitoso! Revisa tu correo para verificar tu cuenta.", "success")
+                else:
+                    flash(
+                        "Cuenta registrada, pero hubo un problema enviando el correo de verificación. Revisa la consola del servidor.",
+                        "warning",
+                    )
                 return redirect(url_for("auth.login"))
 
             # CASO 2: INICIO DE SESIÓN
@@ -58,6 +128,10 @@ def login():
                 usuario = cursor.fetchone()
 
                 if usuario and check_password_hash(usuario["password"], password):
+                    if not usuario.get("verificado"):
+                        flash("Debes verificar tu correo antes de iniciar sesión.", "warning")
+                        return redirect(url_for("auth.login"))
+
                     session["login"] = "true"
                     session["nombre"] = usuario["nombre"]
                     session["cedula"] = usuario["cedula"]
@@ -65,6 +139,7 @@ def login():
                     rol = usuario.get("rol", "yogui")
                     session["is_yogui"] = "true" if rol == "yogui" else "false"
                     session["is_instructor"] = "true" if rol == "instructor" else "false"
+                    session["is_shala"] = "true" if rol == "shala" else "false"
                     session["is_admin"] = "true" if rol == "admin" else "false"
 
                     flash(f"¡Bienvenido de nuevo, {usuario['nombre']}!", "success")
@@ -73,11 +148,47 @@ def login():
                 flash("Correo o contraseña incorrectos.", "danger")
                 return redirect(url_for("auth.login"))
 
+        except mysql.connector.Error as err:
+            conexion.rollback()
+            flash(f"Error al procesar la solicitud en base de datos: {err}", "danger")
+            return redirect(url_for("auth.login"))
+
         finally:
             cursor.close()
             conexion.close()
 
     return render_template("login.html")
+
+
+@auth_bp.route("/verificar/<token>")
+def verificar_correo(token):
+    try:
+        correo = _get_serializer().loads(token, salt="verificacion-correo", max_age=3600)
+    except SignatureExpired:
+        flash("El enlace de verificación expiró. Solicita uno nuevo.", "danger")
+        return redirect(url_for("auth.login"))
+    except BadSignature:
+        flash("El enlace de verificación no es válido.", "danger")
+        return redirect(url_for("auth.login"))
+
+    conexion = get_db_connection()
+    if not conexion:
+        flash("Error de conexión con la base de datos.", "danger")
+        return redirect(url_for("auth.login"))
+
+    cursor = conexion.cursor()
+    try:
+        cursor.execute("UPDATE usuarios SET verificado = TRUE WHERE correo = %s", (correo,))
+        conexion.commit()
+        flash("¡Correo verificado con éxito! Ya puedes iniciar sesión.", "success")
+    except mysql.connector.Error as err:
+        conexion.rollback()
+        flash(f"No se pudo verificar la cuenta: {err}", "danger")
+    finally:
+        cursor.close()
+        conexion.close()
+
+    return redirect(url_for("auth.login"))
 
 
 @auth_bp.route("/logout", methods=["POST"])
