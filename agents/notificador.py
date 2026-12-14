@@ -12,10 +12,14 @@ NVIDIA_MODEL = os.getenv("NVIDIA_MAIL_MODEL", "nvidia/nemotron-3.5-super-vl-120b
 
 def _plantilla_respaldo(nombre: str, rol: str, enlace: str, nombre_shala: str | None = None) -> tuple[str, str]:
     """Plantilla determinista de respaldo si la API de NVIDIA falla o tarda demasiado."""
-    asunto = "Confirma tu cuenta en ZenFlow Yoga"
     if rol == "shala" and nombre_shala:
+        asunto = f"Bienvenido a ZenFlow, {nombre_shala} — Verifica tu cuenta"
         saludo = f"Hola {nombre}, ¡qué alegría recibir a <strong>{nombre_shala}</strong> en ZenFlow Yoga!"
+    elif rol == "instructor":
+        asunto = f"Bienvenido al equipo de instructores de ZenFlow, {nombre} — Verifica tu correo"
+        saludo = f"Hola {nombre}, ¡qué alegría sumarte como <strong>instructor</strong> a la comunidad de ZenFlow Yoga!"
     else:
+        asunto = "Confirma tu cuenta en ZenFlow Yoga"
         saludo = f"Hola {nombre}, ¡te damos la bienvenida a ZenFlow Yoga!"
 
     html = f"""
@@ -51,11 +55,12 @@ def redactar_correo_verificacion(
 
     client = OpenAI(base_url=NVIDIA_BASE_URL, api_key=api_key, timeout=15.0)
 
-    contexto_usuario = (
-        f"Encargado de la shala '{nombre_shala}' (rol: shala)"
-        if rol == "shala" and nombre_shala
-        else "Practicante de yoga (rol: yogui)"
-    )
+    if rol == "shala" and nombre_shala:
+        contexto_usuario = f"Encargado de la shala '{nombre_shala}' (rol: shala)"
+    elif rol == "instructor":
+        contexto_usuario = "Instructor de yoga certificado (rol: instructor)"
+    else:
+        contexto_usuario = "Practicante de yoga (rol: yogui)"
 
     prompt_sistema = (
         "Eres el Agente Notificador oficial de ZenFlow Yoga. "
@@ -92,11 +97,13 @@ def redactar_correo_verificacion(
         if enlace_verificacion not in cuerpo_html:
             return _plantilla_respaldo(nombre, rol, enlace_verificacion, nombre_shala)
 
-        asunto = (
-            f"Bienvenido a ZenFlow, {nombre_shala} — Verifica tu cuenta"
-            if rol == "shala" and nombre_shala
-            else f"Bienvenido a ZenFlow Yoga, {nombre} — Verifica tu correo"
-        )
+        if rol == "shala" and nombre_shala:
+            asunto = f"Bienvenido a ZenFlow, {nombre_shala} — Verifica tu cuenta"
+        elif rol == "instructor":
+            asunto = f"Bienvenido al equipo de instructores de ZenFlow, {nombre} — Verifica tu correo"
+        else:
+            asunto = f"Bienvenido a ZenFlow Yoga, {nombre} — Verifica tu correo"
+
         return asunto, cuerpo_html
 
     except Exception as e:

@@ -17,7 +17,7 @@
     <!-- Header dinámico -->
     <header></header>
     
-    <!-- Mensajes Flash flotantes centrados -->
+    <!-- Mensajes Flash flotantes -->
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
             <div class="flash-container" id="flashContainer">
@@ -102,15 +102,56 @@
                         <label for="reg_confirm_password">Repetir Contraseña</label>
                     </div>
 
-                    <!-- Selector para registrar Shala -->
-                    <div style="margin: 15px 0; text-align: left;">
-                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem;">
-                            <input type="checkbox" name="es_shala" id="es_shala" value="true" style="width: auto; margin: 0;">
-                            <span>¿Deseas registrar una Shala / Centro de Yoga?</span>
+                    <!-- Selector de tipo de cuenta -->
+                    <div style="margin: 18px 0; text-align: left;">
+                        <label for="tipo_cuenta" style="display: block; font-size: 0.85rem; color: var(--text-light); margin-bottom: 6px;">
+                            Tipo de cuenta
                         </label>
+                        <select name="tipo_cuenta" id="tipo_cuenta" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #ccc; font-family: 'Inter', sans-serif; font-size: 0.9rem; background: #fff;">
+                            <option value="yogui" selected>Yogui (Practicante)</option>
+                            <option value="instructor">Instructor de Yoga</option>
+                            <option value="shala">Shala / Centro de Yoga</option>
+                        </select>
                     </div>
 
-                    <!-- Campos adicionales exclusivos para Shala -->
+                    <!-- Campos exclusivos para Instructor -->
+                    <div id="camposInstructor" style="display: none;">
+                        <div class="username">
+                            <input type="text" name="especialidad" id="reg_especialidad" class="instructor-required">
+                            <label for="reg_especialidad">Especialidad</label>
+                            <small style="display: block; font-size: 0.75rem; color: var(--text-light); margin-top: 5px;">Ej: Hatha, Vinyasa, Ashtanga</small>
+                        </div>
+
+                        <div class="username">
+                            <input type="text" name="certificacion" id="reg_certificacion" class="instructor-required">
+                            <label for="reg_certificacion">Certificación</label>
+                            <small style="display: block; font-size: 0.75rem; color: var(--text-light); margin-top: 5px;">Ej: RYT-200, RYT-500</small>
+                        </div>
+
+                        <div class="username">
+                            <input type="number" min="0" max="60" name="anos_experiencia" id="reg_experiencia" class="instructor-required">
+                            <label for="reg_experiencia">Años de Experiencia</label>
+                        </div>
+
+                        <div style="margin: 15px 0; text-align: left;">
+                            <label for="reg_rif_shala" style="display: block; font-size: 0.85rem; color: var(--text-light); margin-bottom: 6px;">
+                                Shala asociada (Opcional)
+                            </label>
+                            <select name="rif_shala" id="reg_rif_shala" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #ccc; font-family: 'Inter', sans-serif; font-size: 0.9rem; background: #fff;">
+                                <option value="">Instructor Independiente</option>
+                                {% for s in shalas %}
+                                    <option value="{{ s.rif }}">{{ s.nombre_shala }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="username">
+                            <input type="text" name="biografia" id="reg_biografia">
+                            <label for="reg_biografia">Biografía breve (Opcional)</label>
+                        </div>
+                    </div>
+
+                    <!-- Campos exclusivos para Shala -->
                     <div id="camposShala" style="display: none;">
                         <div class="username">
                             <input type="text" name="rif" id="reg_rif" class="shala-required">
@@ -155,7 +196,7 @@
         </div>
     </main>
     
-    <!-- Footer dinámico completamente independiente -->
+    <!-- Footer dinámico -->
     <footer class="footer"></footer>
 
     <!-- Scripts -->
@@ -165,7 +206,7 @@
             login: "{{ url_for('auth.login') }}"
         };
 
-        // Lógica para girar la tarjeta con los botones
+        // Giro de la tarjeta 3D
         const cardFlipper = document.getElementById('cardFlipper');
         document.getElementById('toRegister').addEventListener('click', (e) => {
             e.preventDefault();
@@ -176,21 +217,33 @@
             cardFlipper.classList.remove('flipped');
         });
 
-        // Lógica para mostrar/ocultar campos de Shala y exigirlos solo si aplica
-        const checkShala = document.getElementById('es_shala');
+        // Mostrar/ocultar campos según el tipo de cuenta seleccionado
+        const selectTipo = document.getElementById('tipo_cuenta');
+        const camposInstructor = document.getElementById('camposInstructor');
         const camposShala = document.getElementById('camposShala');
+        const inputsInstructor = document.querySelectorAll('.instructor-required');
         const inputsShala = document.querySelectorAll('.shala-required');
 
-        checkShala.addEventListener('change', () => {
-            const activo = checkShala.checked;
-            camposShala.style.display = activo ? 'block' : 'none';
+        selectTipo.addEventListener('change', () => {
+            const tipo = selectTipo.value;
+            const esInstructor = tipo === 'instructor';
+            const esShala = tipo === 'shala';
+
+            camposInstructor.style.display = esInstructor ? 'block' : 'none';
+            camposShala.style.display = esShala ? 'block' : 'none';
+
+            inputsInstructor.forEach((input) => {
+                input.required = esInstructor;
+                if (!esInstructor) input.value = '';
+            });
+
             inputsShala.forEach((input) => {
-                input.required = activo;
-                if (!activo) input.value = '';
+                input.required = esShala;
+                if (!esShala) input.value = '';
             });
         });
 
-        // Lógica para autocierre de notificaciones Flash (4.5 segundos)
+        // Autocierre de notificaciones Flash (4.5 segundos)
         document.querySelectorAll('.flash-container .alert').forEach((alerta) => {
             const cerrarAlerta = () => {
                 if (alerta.classList.contains('alert-hiding')) return;

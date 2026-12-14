@@ -12,6 +12,22 @@ def _get_serializer() -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(current_app.secret_key)
 
 
+def _obtener_shalas() -> list[dict]:
+    """Obtiene la lista de shalas registradas para el selector de instructores."""
+    conexion = get_db_connection()
+    if not conexion:
+        return []
+    cursor = conexion.cursor(dictionary=True)
+    try:
+        cursor.execute("SELECT rif, nombre_shala FROM shalas ORDER BY nombre_shala ASC")
+        return cursor.fetchall()
+    except mysql.connector.Error:
+        return []
+    finally:
+        cursor.close()
+        conexion.close()
+
+
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -26,14 +42,18 @@ def login():
 
         cursor = conexion.cursor(dictionary=True)
         try:
-            # CASO 1: REGISTRO DE NUEVO USUARIO (YOGUI O SHALA)
+            # CASO 1: REGISTRO DE NUEVO USUARIO (YOGUI, INSTRUCTOR O SHALA)
             if action_type == "register":
                 nombre = (request.form.get("nombre") or "").strip()
                 apellido = (request.form.get("apellido") or "").strip()
                 cedula = (request.form.get("cedula") or "").strip().upper()
                 telefono = (request.form.get("telefono") or "").strip()
                 confirm_password = request.form.get("confirm_password") or ""
-                es_shala = request.form.get("es_shala") == "true"
+                tipo_cuenta = (request.form.get("tipo_cuenta") or "yogui").strip().lower()
+
+                if tipo_cuenta not in ("yogui", "instructor", "shala"):
+                    flash("Tipo de cuenta no válido.", "danger")
+                    return redirect(url_for("auth.login"))
 
                 if password != confirm_password:
                     flash("Las contraseñas no coinciden.", "danger")
@@ -47,8 +67,35 @@ def login():
                     flash("El correo o la cédula ya se encuentran registrados.", "danger")
                     return redirect(url_for("auth.login"))
 
+                # Validaciones específicas para Instructor
+                if tipo_cuenta == "instructor":
+                    especialidad = (request.form.get("especialidad") or "").strip()
+                    certificacion = (request.form.get("certificacion") or "").strip()
+                    anos_exp_raw = (request.form.get("anos_experiencia") or "").strip()
+                    rif_shala = (request.form.get("rif_shala") or "").strip().upper() or None
+                    biografia = (request.form.get("biografia") or "").strip() or None
+
+                    if not all([especialidad, certificacion, anos_exp_raw]):
+                        flash("Completa especialidad, certificación y años de experiencia.", "danger")
+                        return redirect(url_for("auth.login"))
+
+                    try:
+                        anos_experiencia = int(anos_exp_raw)
+                        if anos_experiencia < 0 or anos_experiencia > 60:
+                            raise ValueError
+                    except ValueError:
+                        flash("Ingresa un número válido en años de experiencia.", "danger")
+                        return redirect(url_for("auth.login"))
+
+                    if rif_shala:
+                        cursor.execute("SELECT rif FROM shalas WHERE rif = %s", (rif_shala,))
+                        if not cursor.fetchone():
+                            flash("La Shala seleccionada no existe.", "danger")
+                            return redirect(url_for("auth.login"))
+
+                # Validaciones específicas para Shala
                 nombre_shala = None
-                if es_shala:
+                if tipo_cuenta == "shala":
                     rif = (request.form.get("rif") or "").strip().upper()
                     nombre_shala = (request.form.get("nombre_shala") or "").strip()
                     direccion = (request.form.get("direccion") or "").strip()
@@ -69,17 +116,27 @@ def login():
                         return redirect(url_for("auth.login"))
 
                 password_hash = generate_password_hash(password)
-                rol_asignado = "shala" if es_shala else "yogui"
 
+                # Inserción atómica
                 cursor.execute(
                     """
                     INSERT INTO usuarios (nombre, apellido, cedula, telefono, correo, password, rol)
                     VALUES (%s, %s, %s, %s, %s, %s, %s)
                     """,
-                    (nombre, apellido, cedula, telefono, correo, password_hash, rol_asignado),
+                    (nombre, apellido, cedula, telefono, correo, password_hash, tipo_cuenta),
                 )
 
-                if es_shala:
+                if tipo_cuenta == "instructor":
+                    cursor.execute(
+                        """
+                        INSERT INTO instructores (
+                            cedula, rif_shala, especialidad, certificacion, anos_experiencia, biografia
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s)
+                        """,
+                        (cedula, rif_shala, especialidad, certificacion, anos_experiencia, biografia),
+                    )
+                elif tipo_cuenta == "shala":
                     cursor.execute(
                         """
                         INSERT INTO shalas (
@@ -108,7 +165,7 @@ def login():
                 enviado = notificar_verificacion_registro(
                     destinatario=correo,
                     nombre=nombre,
-                    rol=rol_asignado,
+                    rol=tipo_cuenta,
                     enlace_verificacion=enlace,
                     nombre_shala=nombre_shala,
                 )
@@ -157,7 +214,8 @@ def login():
             cursor.close()
             conexion.close()
 
-    return render_template("login.html")
+    shalas = _obtener_shalas()
+    return render_template("login.html", shalas=shalas)
 
 
 @auth_bp.route("/verificar/<token>")
